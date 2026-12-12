@@ -38,7 +38,7 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6),dur=
 const hm=m=>Math.floor(m/60)+'時間'+P(m%60)+'分',sow=s=>add(s,-dow(s)),mean=a=>a.reduce((x,y)=>x+y,0)/a.length,fmt=n=>Math.round(n).toLocaleString();
 let S={};try{S=JSON.parse(localStorage.getItem(K))||{}}catch(e){}
 S=Object.assign({ev:[],logs:[],goals:{},scores:{},plus:{},borders:[],set:{hs:6,he:26},rank:{start:'',label:'',pass:0},prank:''},S);
-const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){toast('保存できませんでした（ブラウザの設定を確認してください）')}};
+const save=()=>{S.updated=Date.now();try{localStorage.setItem(K,JSON.stringify(S))}catch(e){toast('保存できませんでした（ブラウザの設定を確認してください）')}push()};
 let toastT;function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>t.style.display='none',2800)}
 const dlg=$('#dlg');function openM(h){dlg.innerHTML=h;if(!dlg.open)dlg.showModal()}const closeM=()=>dlg.open&&dlg.close();
 function cf(msg,fn){window._cf=fn;openM(`<p>${msg}</p><div class=row><button class="btn d" data-a=cfy>はい</button><button class=btn data-a=cx>やめる</button></div>`)}
@@ -102,7 +102,7 @@ h+=`<p class=mu>※予測値は確定値ではなく、同じランク帯の過�
 const f=S.borders.filter(b=>(!fl.rank||b.rank==fl.rank)&&(!fl.month||b.date.startsWith(fl.month))).sort((a,b)=>b.date.localeCompare(a.date));
 return h+`<div class=card><h2>過去のボーダー（実績）</h2><div class=row><select id=fr data-c=fr><option value="">全ランク帯</option>${have.map(r=>`<option${r==fl.rank?' selected':''}>${r}</option>`).join('')}</select><input type=month id=fm data-c=fm value="${fl.month}"></div><div class=sc><table><tr><th>日付<th>曜<th>ランク<th>+2<th>+4<th>+6<th></tr>${f.map(b=>`<tr><td>${b.date}<td>${W[dow(b.date)]}<td>${esc(b.rank)}<td>${b.b2!=null?fmt(b.b2):'—'}<td>${b.b4!=null?fmt(b.b4):'—'}<td>${b.b6!=null?fmt(b.b6):'—'}<td><button class="btn s d" data-a=dB data-p="${b.date}|${esc(b.rank)}">削除</button></tr>`).join('')}</table></div>${f.length?'':'<p class=mu>データがありません。</p>'}</div>`}
 function vSet(){return `<div class=card><h2>🕐 週間カレンダーの表示時間</h2><div class=row><div><label>開始（時）</label><input type=number id=hs min=0 max=23 value="${S.set.hs}" style="width:80px"></div><div><label>終了（時・翌日は24以上）</label><input type=number id=he min=1 max=36 value="${S.set.he}" style="width:80px"></div><button class="btn p" data-a=svSet>保存</button></div><p class=mu>初期値は6〜26（翌02:00）です。</p></div>
-<div class=card><h2>💾 データの保存について</h2><div class=warn>データはこのブラウザの中だけに保存されます。ブラウザのデータ消去・端末変更・プライベートモードでは消えることがあります。こまめにバックアップしてください。</div><label>バックアップ（下の文章をコピーして保存）</label><textarea id=ex readonly>${esc(JSON.stringify(S))}</textarea><label>復元（バックアップの文章を貼り付け）</label><textarea id=im></textarea><div class=row><button class="btn b" data-a=impJ>復元する</button><button class="btn d" data-a=clr>全データを削除</button></div></div>
+${fbCard()}<div class=card><h2>💾 データの保存について</h2><div class=warn>データはこのブラウザの中だけに保存されます。ブラウザのデータ消去・端末変更・プライベートモードでは消えることがあります。こまめにバックアップしてください。</div><label>バックアップ（下の文章をコピーして保存）</label><textarea id=ex readonly>${esc(JSON.stringify(S))}</textarea><label>復元（バックアップの文章を貼り付け）</label><textarea id=im></textarea><div class=row><button class="btn b" data-a=impJ>復元する</button><button class="btn d" data-a=clr>全データを削除</button></div></div>
 <div class=card><h2>ℹ 調査メモ</h2><p class=mu>ランク判定・スキパはIRIAM公式FAQ（2022/5/24時点の仕様と記載）に基づきます。なまずツールズは公開API・CSV出力が確認できず、利用規約も確認できていないため自動取得は実装していません。画像OCRも未実装で、表の貼り付けか手入力で取り込みます。</p></div>`}
 function render(){$('#nav').innerHTML=TABS.map(([k,l])=>`<button class="btn${V==k?' on':''}" data-a=tab data-p=${k}>${l}</button>`).join('');$('#main').innerHTML={home:vHome,goal:vGoal,log:vLog,rank:vRank,plus:vPlus,bord:vBord,set:vSet}[V]()}
 function evForm(ev,date,s,e){const r=ev&&ev.rep,days=r&&r.days||[];EC={ev,date};
@@ -164,5 +164,32 @@ document.addEventListener('change',e=>{const t=e.target,c=t.dataset.c;if(!c)retu
 if(c=='frp')$('#fwd').style.display=t.value=='weekly'?'flex':'none';
 else if(c=='pact'){S.plus[t.dataset.p].actual=t.value===''?null:+t.value;save()}else if(c=='pmemo'){S.plus[t.dataset.p].memo=t.value;save()}
 else if(c=='prk'){S.prank=t.value;save();render()}else if(c=='fr'){fl.rank=t.value;render()}else if(c=='fm'){fl.month=t.value;render()}});
-render();
+const CFGK='iriam-fb-cfg',SYK='iriam-sync-uid',now=()=>new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'});
+let FB={db:null,auth:null,user:null,unsub:null,t:0,rem:null,st:localStorage.getItem(CFGK)?'準備中…':'未設定'};
+const hasData=()=>S.ev.length||S.logs.length||S.borders.length||Object.keys(S.scores).length||Object.keys(S.goals).length||Object.keys(S.plus).length;
+function ui(full){const e=$('#fbs');if(e)e.textContent=FB.st;if(full&&V=='set'&&!dlg.open)render()}
+function fbCard(){const c=localStorage.getItem(CFGK);return `<div class=card><h2>☁ 端末間の同期（Firebase）</h2><div class=row>状態：<b id=fbs>${esc(FB.st)}</b></div>`+(!c?`<p class=mu>Firebaseの設定を貼り付けると、スマホとPCでデータが自動で同期されます。</p><textarea id=fbc placeholder="const firebaseConfig = { apiKey: &quot;...&quot;, ... };"></textarea><div class=row><button class="btn p" data-a=saveCfg>設定を保存</button></div>`:`<div class=row>${FB.user?`<span class=mu>${esc(FB.user.email||'')}</span><button class=btn data-a=fbOut>ログアウト</button>`:'<button class="btn p" data-a=fbIn>Googleでログイン</button>'}<button class="btn s d" data-a=fbDel>同期設定を削除</button></div>`)+`<details><summary class=mu>設定の手順</summary><ol class=mu><li>console.firebase.google.com でプロジェクトを作成<li>Authentication → Sign-in method → Google を有効化<li>Authentication → 設定 → 承認済みドメインに <b>${esc(location.hostname)}</b> を追加<li>Firestore Database を作成し、ルールに下記を設定<li>プロジェクトの設定 → ウェブアプリを登録し、表示された firebaseConfig をここに貼り付け</ol><pre class=mu style="white-space:pre-wrap">rules_version = '2';
+service cloud.firestore { match /databases/{db}/documents { match /users/{uid} { allow read, write: if request.auth != null &amp;&amp; request.auth.uid == uid; } } }</pre></details><p class=mu>同期は「最後に更新した端末の内容が全体を上書き」する方式です。同時に複数端末で編集しないでください。</p></div>`}
+function push(){if(!FB.user||!FB.db)return;clearTimeout(FB.t);FB.t=setTimeout(()=>{FB.db.collection('users').doc(FB.user.uid).set({data:JSON.stringify(S),updated:S.updated}).then(()=>{FB.st='同期済み '+now();ui()}).catch(e=>{FB.st='保存エラー：'+(e.code||e.message);ui()})},800)}
+function onSnap(snap){if(snap.metadata.hasPendingWrites)return;const d=snap.data(),uid=FB.user.uid,sy=localStorage.getItem(SYK)==uid;
+if(!d){localStorage.setItem(SYK,uid);if(hasData()){S.updated=S.updated||Date.now();push()}FB.st='同期済み '+now();ui();return}
+const r=JSON.parse(d.data),lu=S.updated||0;
+if(!sy&&hasData()&&lu!=d.updated){FB.rem={r,u:d.updated};openM(`<h2>どちらのデータを使いますか？</h2><p class=mu>この端末とクラウドの両方にデータがあります。選ばなかった側は上書きされます。</p><div class=row><button class="btn p" data-a=useCloud>クラウドのデータを使う</button><button class=btn data-a=useLocal>この端末のデータを使う</button></div>`);return}
+localStorage.setItem(SYK,uid);
+if(d.updated>lu){S=Object.assign(S,r);S.updated=d.updated;try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}FB.st='同期済み '+now();ui();if(!dlg.open&&!/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName))render()}
+else if(lu>d.updated)push();else{FB.st='同期済み '+now();ui()}}
+function loadJs(u){return new Promise((ok,ng)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=ng;document.head.appendChild(s)})}
+async function fbInit(){const c=localStorage.getItem(CFGK);if(!c||FB.auth)return;try{
+if(!window.firebase){const b='https://www.gstatic.com/firebasejs/10.12.2/firebase-';await loadJs(b+'app-compat.js');await loadJs(b+'auth-compat.js');await loadJs(b+'firestore-compat.js')}
+if(!firebase.apps.length)firebase.initializeApp(JSON.parse(c));FB.auth=firebase.auth();FB.db=firebase.firestore();
+FB.auth.onAuthStateChanged(u=>{FB.user=u;if(FB.unsub){FB.unsub();FB.unsub=null}
+if(u){FB.st='同期中…';FB.unsub=FB.db.collection('users').doc(u.uid).onSnapshot(onSnap,e=>{FB.st='エラー：'+(e.code||e.message);ui()})}else FB.st='未ログイン';ui(true)})}
+catch(e){FB.st='読み込み失敗（ネット接続・設定を確認）';ui(true)}}
+Object.assign(A,{saveCfg(){const o={};(val('fbc').match(/(\w+)\s*:\s*["'][^"']+["']/g)||[]).forEach(x=>{const m=x.match(/(\w+)\s*:\s*["']([^"']+)["']/);o[m[1]]=m[2]});if(!o.apiKey||!o.projectId)return toast('設定の内容を確認してください（apiKeyとprojectIdが必要です）');localStorage.setItem(CFGK,JSON.stringify(o));FB.st='準備中…';render();fbInit()},
+fbIn(){FB.auth?FB.auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(e=>toast('ログインできませんでした：'+(e.code||e.message))):toast('準備中です。少し待ってからもう一度押してください')},
+fbOut(){FB.auth&&FB.auth.signOut()},
+fbDel(){cf('同期設定を削除しますか？（クラウドのデータは消えません）',()=>{if(FB.unsub)FB.unsub();if(FB.auth)FB.auth.signOut().catch(()=>{});localStorage.removeItem(CFGK);localStorage.removeItem(SYK);FB.user=null;FB.st='未設定';render()})},
+useCloud(){const{r,u}=FB.rem;S=Object.assign(S,r);S.updated=u;try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}localStorage.setItem(SYK,FB.user.uid);FB.st='同期済み '+now();closeM();render()},
+useLocal(){localStorage.setItem(SYK,FB.user.uid);save();FB.st='アップロード中…';closeM();ui()}});
+render();fbInit();
 </script></body></html>
